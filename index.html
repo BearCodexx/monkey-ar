@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Срочное сообщение — AR</title>
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0f0d0a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    #start-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px;
+      text-align: center;
+      color: #f6ead6;
+      background: radial-gradient(circle at center, #2d2116 0%, #120d09 100%);
+    }
+
+    #start-screen h1 {
+      margin: 0;
+      font-size: 22px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    #start-screen p {
+      margin: 0;
+      max-width: 320px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #cbb89d;
+    }
+
+    #start-btn {
+      margin-top: 8px;
+      padding: 14px 28px;
+      border: 1px solid #d9b583;
+      border-radius: 999px;
+      background: #9f2a1f;
+      color: #fff6ea;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    #start-btn:active {
+      transform: scale(0.97);
+    }
+
+    #hint {
+      position: fixed;
+      left: 50%;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 10;
+      display: none;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(15, 13, 10, 0.72);
+      color: #f6ead6;
+      font-size: 13px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #controls {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: 14px;
+      z-index: 10;
+      display: none;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      padding: 8px 12px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 999px;
+      background: rgba(15, 13, 10, 0.72);
+      color: #f6ead6;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    #error-box {
+      position: fixed;
+      inset: auto 16px 24px 16px;
+      z-index: 30;
+      display: none;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(145, 28, 22, 0.92);
+      color: #fff;
+      font-size: 13px;
+      line-height: 1.4;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <!-- тап по экрану нужен, чтобы iOS/Android разрешили камеру и звук видео -->
+  <div id="start-screen">
+    <h1>Срочное сообщение</h1>
+    <p>Наведите камеру на распечатанный лист, чтобы посмотреть показания свидетеля прямо поверх бумаги</p>
+    <button id="start-btn" type="button">Включить камеру</button>
+  </div>
+
+  <div id="hint">Наведите камеру на весь лист</div>
+
+  <div id="controls">
+    <button id="mute-btn" class="ctrl-btn" type="button">Звук: вкл</button>
+    <button id="replay-btn" class="ctrl-btn" type="button">Сначала</button>
+  </div>
+
+  <div id="error-box"></div>
+
+  <a-scene
+    id="ar-scene"
+    mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights: true"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-assets>
+      <video
+        id="ar-video"
+        src="./video.mp4"
+        preload="auto"
+        loop
+        playsinline
+        webkit-playsinline
+        crossorigin="anonymous">
+      </video>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <!-- маркер 1536x1025 (width=1, height=0.667), видео 720x540 (4:3) перекрывает лист целиком -->
+    <!-- если нужно строго по высоте без выхода за края, ставь width="0.89" height="0.667" -->
+    <a-entity id="ar-target" mindar-image-target="targetIndex: 0">
+      <a-video
+        src="#ar-video"
+        position="0 0 0"
+        width="1"
+        height="0.75"
+        rotation="0 0 0">
+      </a-video>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const startScreen = document.getElementById('start-screen');
+    const startBtn = document.getElementById('start-btn');
+    const hint = document.getElementById('hint');
+    const controls = document.getElementById('controls');
+    const muteBtn = document.getElementById('mute-btn');
+    const replayBtn = document.getElementById('replay-btn');
+    const errorBox = document.getElementById('error-box');
+
+    const scene = document.getElementById('ar-scene');
+    const video = document.getElementById('ar-video');
+    const target = document.getElementById('ar-target');
+
+    let isTargetVisible = false;
+
+    const showError = (msg) => {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+    };
+
+    const startAR = async () => {
+      startBtn.disabled = true;
+      startBtn.textContent = 'Запуск...';
+
+      // проверяем что targets.mind уже добавлен рядом с index.html
+      try {
+        const res = await fetch('./targets.mind', { method: 'HEAD' });
+        if (!res.ok) {
+          showError('Файл targets.mind не найден. Скомпилируйте его из marker.jpg и положите рядом с index.html');
+          startBtn.disabled = false;
+          startBtn.textContent = 'Включить камеру';
+          return;
+        }
+      } catch (e) {
+        // при локальном открытии или сетевой ошибке дальше покажет MindAR
+      }
+
+      // прогреваем видео в обработчике клика, иначе мобильные браузеры глушат звук
+      try {
+        video.muted = false;
+        await video.play();
+        video.pause();
+        video.currentTime = 0;
+      } catch (e) {
+        video.muted = true;
+        muteBtn.textContent = 'Звук: выкл';
+      }
+
+      startScreen.style.display = 'none';
+      hint.style.display = 'block';
+      controls.style.display = 'flex';
+
+      const arSystem = scene.systems['mindar-image-system'];
+      if (arSystem) {
+        arSystem.start();
+      } else {
+        scene.addEventListener('loaded', () => {
+          scene.systems['mindar-image-system'].start();
+        }, { once: true });
+      }
+    };
+
+    startBtn.addEventListener('click', startAR);
+
+    scene.addEventListener('arError', () => {
+      showError('Не удалось запустить камеру. Проверьте HTTPS и разрешение на доступ к камере в браузере');
+    });
+
+    target.addEventListener('targetFound', () => {
+      isTargetVisible = true;
+      hint.style.display = 'none';
+      video.play().catch(() => {
+        video.muted = true;
+        muteBtn.textContent = 'Звук: выкл';
+        video.play();
+      });
+    });
+
+    target.addEventListener('targetLost', () => {
+      isTargetVisible = false;
+      hint.style.display = 'block';
+      video.pause();
+    });
+
+    muteBtn.addEventListener('click', () => {
+      video.muted = !video.muted;
+      muteBtn.textContent = video.muted ? 'Звук: выкл' : 'Звук: вкл';
+      if (!video.muted && isTargetVisible) {
+        video.play().catch(() => {});
+      }
+    });
+
+    replayBtn.addEventListener('click', () => {
+      video.currentTime = 0;
+      if (isTargetVisible) {
+        video.play().catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>

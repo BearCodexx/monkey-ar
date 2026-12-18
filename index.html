@@ -14,7 +14,8 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #0f0d0a;
+      /* фон строго прозрачный, иначе он перекрывает поток камеры (MindAR кладёт <video> с z-index: -2) */
+      background: transparent;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
@@ -119,7 +120,7 @@
   <!-- тап по экрану нужен, чтобы iOS/Android разрешили камеру и звук видео -->
   <div id="start-screen">
     <h1>Срочное сообщение</h1>
-    <p>Наведите камеру на распечатанный лист, чтобы посмотреть показания свидетеля прямо поверх бумаги</p>
+    <p>Наведите камеру на лист, чтобы посмотреть показания свидетеля.</p>
     <button id="start-btn" type="button">Включить камеру</button>
   </div>
 
@@ -136,7 +137,7 @@
     id="ar-scene"
     mindar-image="imageTargetSrc: ./targets.mind; autoStart: false; filterMinCF: 0.0001; filterBeta: 0.001;"
     color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights: true"
+    renderer="colorManagement: true; alpha: true;"
     vr-mode-ui="enabled: false"
     device-orientation-permission-ui="enabled: false">
 
